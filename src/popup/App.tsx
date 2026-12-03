@@ -53,7 +53,14 @@ function App() {
                 if (isCancelled) return;
 
                 const tab = tabs[0];
-                if (tab?.url && !tab.url.startsWith('chrome://') && !tab.url.startsWith('chrome-extension://') && !tab.url.startsWith('about:')) {
+                if (
+                    tab?.url &&
+                    !tab.url.startsWith('chrome://') &&
+                    !tab.url.startsWith('chrome-untrusted://') &&
+                    !tab.url.startsWith('edge://') &&
+                    !tab.url.startsWith('chrome-extension://') &&
+                    !tab.url.startsWith('about:')
+                ) {
                     const url = new URL(tab.url);
                     const tabOrigin = url.origin;
                     if (!isCancelled) {

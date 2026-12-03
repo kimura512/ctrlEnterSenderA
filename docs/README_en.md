@@ -7,12 +7,9 @@ A Chrome extension that enables sending messages with `Ctrl+Enter` and inserting
 - **Send with Ctrl+Enter**: Sends the message immediately when `Ctrl+Enter` (or `Cmd+Enter` on Mac) is pressed.
 - **Newline with Enter**: Prevents the default send behavior of the `Enter` key and inserts a newline instead.
 - **Wide Compatibility**: Works out-of-the-box with popular platforms like:
-  - Slack
-  - Discord
-  - Microsoft Teams
-  - Google Chat / Meet
-  - Twitter (X)
-  - Facebook Messenger
+  - ChatGPT / Claude / Gemini (Web `gemini.google.com`) / Perplexity / Grok
+  - Slack / Discord / Microsoft Teams / Google Chat & Meet
+  - Facebook Messenger / DeepSeek / z.ai
   - And many others!
 - **Smart Detection**: Automatically detects multi-line text inputs and content-editable areas.
 - **Customizable**:
@@ -56,6 +53,11 @@ Right-click the extension icon and select "Options" to view and manage settings 
 - **Default Configured Domains**: Domains that are disabled by default (X/Twitter, Google Search, etc.)
 - **User Configured Domains**: Domains configured by the user
 - **Reset All Button**: Reset all settings to the initial installation state
+
+## Known Limitations
+
+- **Built-in "Gemini in Chrome" side panel (`chrome://glic` / `chrome-untrusted://glic`)**: Due to Chromium's security boundaries, extensions cannot inject content scripts into Chrome's internal privileged UI. Please use the web version at [gemini.google.com](https://gemini.google.com/) in a regular browser tab, which is supported by a dedicated adapter.
+- **Browser internal pages / Web Store**: Extensions cannot run on `chrome://`, `chrome-untrusted://`, `edge://`, or Chrome Web Store pages.
 
 ## Development
 

@@ -7,12 +7,9 @@
 - **Ctrl+Enterで送信**: `Ctrl+Enter`（Macでは`Cmd+Enter`）を押すと、メッセージが即座に送信されます。
 - **Enterで改行**: `Enter`キーのデフォルトの送信動作を防ぎ、代わりに改行を挿入します。
 - **幅広い互換性**: 以下のような人気プラットフォームで、すぐに動作します：
-  - Slack
-  - Discord
-  - Microsoft Teams
-  - Google Chat / Meet
-  - Twitter (X)
-  - Facebook Messenger
+  - ChatGPT / Claude / Gemini (Web版 `gemini.google.com`) / Perplexity / Grok
+  - Slack / Discord / Microsoft Teams / Google Chat・Meet
+  - Facebook Messenger / DeepSeek / z.ai
   - その他多数！
 - **スマート検出**: 複数行テキスト入力欄やcontent-editableエリアを自動検出します。
 - **カスタマイズ可能**:
@@ -56,6 +53,11 @@
 - **初期設定済みドメイン**: デフォルトで無効になっているドメイン（X/Twitter、Google検索など）
 - **ユーザー設定ドメイン**: ユーザーが設定したドメイン
 - **初期化ボタン**: すべての設定をインストール時の状態に戻す
+
+## 既知の制約
+
+- **Chrome 組み込みの「Gemini に相談」（Chrome サイドパネル / `chrome://glic`・`chrome-untrusted://glic`）**: Chrome のセキュリティ仕様により、ブラウザ内部の特権 UI には拡張機能の Content Script を注入できないため本拡張機能は動作しません。通常のブラウザタブで Web 版 [gemini.google.com](https://gemini.google.com/) を開いた場合は専用アダプターで対応しています。
+- **Chrome 内部ページ・Web ストア・ブラウザ標準 UI**: `chrome://`、`chrome-untrusted://`、`edge://`、Chrome ウェブストア上では拡張機能は動作しません。
 
 ## 開発
 

@@ -1,5 +1,6 @@
 import { SiteAdapter } from '../types';
 import { DomainConfig } from '../../types';
+import { matchesSelectorList } from '../domUtils';
 
 /**
  * Default adapter for standard websites.
@@ -28,14 +29,10 @@ export const defaultAdapter: SiteAdapter = {
         if (hostname === 'mail.google.com') return false;
 
         // Check custom excludes
-        if (config?.customExcludes) {
-            if (element.matches(config.customExcludes.join(','))) return false;
-        }
+        if (matchesSelectorList(element, config?.customExcludes)) return false;
 
         // Check custom targets
-        if (config?.customTargets) {
-            if (element.matches(config.customTargets.join(','))) return true;
-        }
+        if (matchesSelectorList(element, config?.customTargets)) return true;
 
         // Exclude single-line inputs
         if (element.tagName === 'INPUT') return false;
@@ -51,18 +48,36 @@ export const defaultAdapter: SiteAdapter = {
 
         // Check for contenteditable
         if ((element as HTMLElement).isContentEditable) {
-            const ariaLabel = element.getAttribute('aria-label');
-            const id = element.getAttribute('id');
-            const className = element.className;
+            const editableRoot =
+                element.closest('[contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"], [role="textbox"]') ||
+                element;
+            const rootRole = editableRoot.getAttribute('role');
+            if (rootRole === 'searchbox') return false;
+            if (editableRoot.getAttribute('aria-multiline') === 'false') return false;
 
             const keywords = ['message', 'chat', 'compose', 'reply', 'comment', 'post', 'write', 'prompt', 'メッセージ', 'チャット', 'コメント'];
-            const hasKeyword = keywords.some(keyword =>
-                (ariaLabel && ariaLabel.toLowerCase().includes(keyword.toLowerCase())) ||
-                (id && id.toLowerCase().includes(keyword.toLowerCase())) ||
-                (className && typeof className === 'string' && className.toLowerCase().includes(keyword.toLowerCase()))
-            );
+            const matchesHints = (el: Element): boolean => {
+                const ariaLabel = el.getAttribute('aria-label');
+                const id = el.getAttribute('id');
+                const className = el.className;
+                return keywords.some(keyword => {
+                    const lower = keyword.toLowerCase();
+                    return (
+                        (ariaLabel && ariaLabel.toLowerCase().includes(lower)) ||
+                        (id && id.toLowerCase().includes(lower)) ||
+                        (className && typeof className === 'string' && className.toLowerCase().includes(lower))
+                    );
+                });
+            };
 
-            if (role === 'textbox' || hasKeyword) return true;
+            if (
+                role === 'textbox' ||
+                rootRole === 'textbox' ||
+                matchesHints(element) ||
+                (editableRoot !== element && matchesHints(editableRoot))
+            ) {
+                return true;
+            }
         }
 
         return false;
@@ -74,7 +89,9 @@ export const defaultAdapter: SiteAdapter = {
             textarea.setRangeText('\n', textarea.selectionStart, textarea.selectionEnd, 'end');
             textarea.dispatchEvent(new Event('input', { bubbles: true }));
         } else if (target.isContentEditable) {
-            const success = document.execCommand('insertText', false, '\n');
+            const success = typeof document.execCommand === 'function'
+                ? document.execCommand('insertText', false, '\n')
+                : false;
             if (!success) {
                 const selection = window.getSelection();
                 if (selection && selection.rangeCount > 0) {

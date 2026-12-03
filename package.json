@@ -10,6 +10,9 @@
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
     "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
+    "test:e2e:mock": "node e2e/mock-e2e.mjs",
+    "test:e2e:login": "node e2e/login.mjs",
+    "test:e2e:live": "node e2e/live-runner.mjs",
     "gen:icons": "node scripts/generate-icons.js",
     "version": "node scripts/update-manifest-version.js && git add manifest.json"
   },
@@ -31,6 +34,7 @@
     "eslint-plugin-react-refresh": "^0.4.6",
     "jest": "^30.2.0",
     "jest-environment-jsdom": "^30.2.0",
+    "playwright": "^1.65.2",
     "prettier": "^3.2.5",
     "sharp": "^0.34.5",
     "ts-jest": "^29.4.6",

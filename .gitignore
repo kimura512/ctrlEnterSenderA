@@ -16,3 +16,7 @@ Thumbs.db
 
 # AI
 GEMINI.md
+
+# E2E local config and reports
+e2e/sites.local.json
+e2e/reports/

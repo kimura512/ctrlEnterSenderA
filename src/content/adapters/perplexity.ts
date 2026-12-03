@@ -21,8 +21,8 @@ export const perplexityAdapter: SiteAdapter = {
   isEditable(element: Element): boolean {
     if (!element) return false;
 
-    // Event target may be a child <p>, so walk up to #ask-input.
-    const editorEl = (element as HTMLElement).closest('#ask-input');
+    // Event target may be a child <p>, so walk up to #ask-input or [role="textbox"].
+    const editorEl = (element as HTMLElement).closest('#ask-input, [role="textbox"][contenteditable="true"]');
     return !!editorEl && (editorEl as HTMLElement).isContentEditable;
   },
 

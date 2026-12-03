@@ -1,10 +1,17 @@
 import { SiteAdapter } from '../types';
 import { DomainConfig } from '../../types';
+import {
+    clickElementWithPointerEvents,
+    dispatchShiftEnter,
+    isButtonClickable,
+    matchesSelectorList,
+} from '../domUtils';
 
 /**
  * ChatGPT adapter
- * ChatGPT uses a textarea (#prompt-textarea) or contentEditable.
- * Native behavior: Enter sends message.
+ * ChatGPT uses a textarea (#prompt-textarea) or contentEditable (.ProseMirror).
+ * Native behavior: Enter sends message, and recent versions also map Ctrl/Cmd+Enter
+ * to background-send shortcuts. Listen on 'window' at document_start to intercept first.
  */
 export const chatgptAdapter: SiteAdapter = {
     name: 'chatgpt',
@@ -13,16 +20,14 @@ export const chatgptAdapter: SiteAdapter = {
         return hostname.includes('chatgpt.com') || hostname.includes('openai.com');
     },
 
-    listenerTarget: 'document',
+    listenerTarget: 'window',
     nativeSendKey: 'enter',
 
     isEditable(element: Element, config?: DomainConfig): boolean {
         if (!element) return false;
 
-        // Check custom excludes
-        if (config?.customExcludes) {
-            if (element.matches(config.customExcludes.join(','))) return false;
-        }
+        // Check custom excludes safely
+        if (matchesSelectorList(element, config?.customExcludes)) return false;
 
         // ChatGPT uses #prompt-textarea or a contentEditable div
         if (element.tagName === 'TEXTAREA') return true;
@@ -33,7 +38,7 @@ export const chatgptAdapter: SiteAdapter = {
             if (id === 'prompt-textarea' || role === 'textbox') return true;
 
             // ProseMirror-based editor (newer ChatGPT)
-            const editorEl = (element as HTMLElement).closest('.ProseMirror');
+            const editorEl = element.closest('.ProseMirror');
             if (editorEl && (editorEl as HTMLElement).isContentEditable) return true;
         }
 
@@ -46,42 +51,42 @@ export const chatgptAdapter: SiteAdapter = {
             textarea.setRangeText('\n', textarea.selectionStart, textarea.selectionEnd, 'end');
             textarea.dispatchEvent(new Event('input', { bubbles: true }));
         } else {
-            // contentEditable: Shift+Enter for newline
-            const events = ['keydown', 'keypress', 'keyup'] as const;
-            for (const eventType of events) {
-                target.dispatchEvent(new KeyboardEvent(eventType, {
-                    key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-                    shiftKey: true,
-                    bubbles: true, cancelable: true, view: window,
-                }));
-            }
+            dispatchShiftEnter(target);
         }
     },
 
     triggerSend(target: HTMLElement): void {
-        // Strategy 1: Find the send button
-        let container = target.closest('form') || target.parentElement;
+        const selectors = [
+            'button[data-testid="send-button"]',
+            'button[aria-label="Send prompt"]',
+            'button[aria-label="プロンプトを送信する"]',
+            'button[type="submit"][data-testid]',
+            'button[type="submit"]',
+            'button[aria-label*="Send"]',
+            'button[aria-label*="送信"]',
+        ];
+
+        const view = target.ownerDocument?.defaultView || window;
+
+        // Strategy 1: Find the active send button within the prompt form / composer container
+        let container: Element | null = target.closest('form') || target.parentElement;
         for (let i = 0; i < 10 && container; i++) {
-            const sendButton =
-                container.querySelector('button[data-testid="send-button"]') ||
-                container.querySelector('button[aria-label="Send prompt"]') ||
-                container.querySelector('button[aria-label="プロンプトを送信する"]') ||
-                container.querySelector('button[aria-label*="Send"]') ||
-                container.querySelector('button[aria-label*="送信"]');
-            if (sendButton instanceof HTMLElement) {
-                sendButton.click();
-                return;
+            for (const selector of selectors) {
+                const candidates = container.querySelectorAll(selector);
+                for (const candidate of candidates) {
+                    if (isButtonClickable(candidate)) {
+                        clickElementWithPointerEvents(candidate, view);
+                        return;
+                    }
+                }
             }
             container = container.parentElement;
         }
 
-        // Strategy 2: Form submit
+        // Strategy 2: Form submit fallback
         const form = target.closest('form');
-        if (form) {
-            if (typeof form.requestSubmit === 'function') {
-                form.requestSubmit();
-                return;
-            }
+        if (form && typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
         }
     },
 };

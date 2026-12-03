@@ -1,0 +1,32 @@
+{
+  "sites": {
+    "discord": {
+      "url": "https://discord.com/channels/YOUR_SERVER_ID/YOUR_TEST_CHANNEL_ID"
+    },
+    "slack": {
+      "url": "https://app.slack.com/client/YOUR_WORKSPACE_ID/YOUR_TEST_CHANNEL_ID"
+    },
+    "teams": {
+      "url": "https://teams.live.com/"
+    },
+    "telegram": {
+      "url": "https://web.telegram.org/k/"
+    },
+    "grok": {
+      "enabled": true
+    }
+  },
+  "customSites": [
+    {
+      "id": "example-custom-chat",
+      "name": "Example Custom Site",
+      "url": "https://example.com/chat",
+      "enabled": false,
+      "inputSelectors": [
+        "textarea",
+        "[contenteditable=\"true\"]"
+      ],
+      "sendMethod": "ctrl+enter"
+    }
+  ]
+}

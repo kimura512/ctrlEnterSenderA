@@ -7,6 +7,8 @@ import { chatgptAdapter } from './chatgpt';
 import { teamsAdapter } from './teams';
 import { defaultAdapter } from './default';
 import { perplexityAdapter } from './perplexity';
+import { geminiAdapter } from './gemini';
+import { telegramAdapter } from './telegram';
 
 
 /**
@@ -23,8 +25,10 @@ const adapters: SiteAdapter[] = [
     slackAdapter,
     grokAdapter,
     chatgptAdapter,
+    geminiAdapter,
     teamsAdapter,
     perplexityAdapter,
+    telegramAdapter,
     // defaultAdapter is always last
     defaultAdapter,
 ];

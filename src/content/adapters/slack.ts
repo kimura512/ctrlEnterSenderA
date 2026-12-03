@@ -48,7 +48,7 @@ export const slackAdapter: SiteAdapter = {
 
     triggerSend(target: HTMLElement): void {
         // Strategy 1: Find send button via data-qa attribute
-        let container = target.closest('.c-texty_input_unstyled__container') ||
+        const container = target.closest('.c-texty_input_unstyled__container') ||
             target.closest('.c-message_kit__editor') ||
             target.closest('[data-qa="message_editor"]');
 

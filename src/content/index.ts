@@ -1,7 +1,8 @@
 import { getAdapter } from './adapters/registry';
-import { getDomainConfig } from '../background/storage';
+import { getDomainConfig } from './configLoader';
 import { DomainConfig } from '../types';
 import { shouldIgnoreKeyEvent } from './keyClassifier';
+import { matchesSelectorList, resolveEventTarget } from './domUtils';
 
 let currentConfig: DomainConfig | null = null;
 const origin = window.location.origin;
@@ -9,6 +10,9 @@ const hostname = window.location.hostname;
 
 // Resolve the adapter for this site (once, at load time)
 const adapter = getAdapter(hostname);
+
+// Track documents that already have listeners attached to prevent duplicates
+const attachedDocs = new WeakSet<Document>();
 
 // Initial config load
 getDomainConfig(origin).then(config => {
@@ -24,26 +28,33 @@ chrome.storage.onChanged.addListener((changes, area) => {
     }
 });
 
+function isTargetEditable(target: HTMLElement, config: DomainConfig): boolean {
+    if (matchesSelectorList(target, config.customExcludes)) return false;
+    if (matchesSelectorList(target, config.customTargets)) return true;
+    return adapter.isEditable(target, config);
+}
+
 function attachListeners(doc: Document) {
+    if (attachedDocs.has(doc)) return;
+    attachedDocs.add(doc);
+
     const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
 
     // Determine listener target based on adapter config
-    const captureTarget: EventTarget = adapter.listenerTarget === 'window'
+    const listenerTarget: EventTarget = adapter.listenerTarget === 'window'
         ? (doc.defaultView || window)
         : doc;
 
     // --- Capture Phase Listener ---
     // Handles ALL key interception for this adapter.
-    captureTarget.addEventListener('keydown', (evt) => {
+    listenerTarget.addEventListener('keydown', (evt) => {
         const event = evt as KeyboardEvent;
         if (!event.isTrusted) return;
         if (shouldIgnoreKeyEvent(event)) return;
         if (!currentConfig || !currentConfig.enabled) return;
 
-        const target = event.target as HTMLElement;
-
-        // Check if target is an editable area handled by this adapter
-        if (!adapter.isEditable(target, currentConfig)) return;
+        const target = resolveEventTarget(event);
+        if (!target || !isTargetEditable(target, currentConfig)) return;
 
         const isSendKey = isMac
             ? event.metaKey && event.key === 'Enter'
@@ -52,7 +63,7 @@ function attachListeners(doc: Document) {
             && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
 
         if (adapter.nativeSendKey === 'enter') {
-            // --- Enter-to-Send apps (Discord, Claude, Grok, Teams, ChatGPT, Slack) ---
+            // --- Enter-to-Send apps (Discord, Claude, Grok, Teams, ChatGPT, Gemini, Slack) ---
             // We intercept BOTH Enter and Ctrl+Enter in capture phase.
             if (isSendKey) {
                 event.preventDefault();
@@ -83,13 +94,14 @@ function attachListeners(doc: Document) {
     // For sites where nativeSendKey is 'ctrl+enter', we handle Ctrl+Enter in bubble phase.
     // This allows the site to handle it first (e.g., Gmail).
     if (adapter.nativeSendKey === 'ctrl+enter') {
-        doc.addEventListener('keydown', (event) => {
+        listenerTarget.addEventListener('keydown', (evt) => {
+            const event = evt as KeyboardEvent;
             if (!event.isTrusted) return;
             if (shouldIgnoreKeyEvent(event)) return;
             if (!currentConfig || !currentConfig.enabled) return;
 
-            const target = event.target as HTMLElement;
-            if (!adapter.isEditable(target, currentConfig)) return;
+            const target = resolveEventTarget(event);
+            if (!target || !isTargetEditable(target, currentConfig)) return;
 
             const isSendKey = isMac
                 ? event.metaKey && event.key === 'Enter'
@@ -107,44 +119,67 @@ function attachListeners(doc: Document) {
     }
 }
 
-// Attach to main document
-attachListeners(document);
+function isBlankOrSrcdocFrame(doc: Document): boolean {
+    const href = doc.location?.href ?? '';
+    return href === '' || href === 'about:blank' || href === 'about:srcdoc';
+}
 
-// Handle iframes
-const observer = new MutationObserver((mutations) => {
-    mutations.forEach((mutation) => {
-        mutation.addedNodes.forEach((node) => {
-            if (node instanceof HTMLIFrameElement) {
-                try {
-                    const iframeDoc = node.contentDocument;
-                    if (iframeDoc) {
-                        attachListeners(iframeDoc);
-                    } else {
-                        node.addEventListener('load', () => {
-                            const loadedDoc = node.contentDocument;
-                            if (loadedDoc) {
-                                attachListeners(loadedDoc);
-                            }
-                        });
-                    }
-                } catch (e) {
-                    // Cross-origin iframe, can't access
-                }
-            }
-        });
-    });
-});
+function isSameOriginInlineIframe(iframe: HTMLIFrameElement, doc: Document): boolean {
+    if (isBlankOrSrcdocFrame(doc)) return true;
+    // document.open()/write() on an about:blank iframe updates doc.location.href to the parent URL,
+    // even though the iframe itself had no http(s) src and did not receive a separate content script.
+    const rawSrc = iframe.getAttribute('src')?.trim() ?? '';
+    return rawSrc === '' || rawSrc === 'about:blank' || iframe.hasAttribute('srcdoc');
+}
 
-observer.observe(document.body, { childList: true, subtree: true });
-
-// Also check existing iframes
-document.querySelectorAll('iframe').forEach(iframe => {
+function attachToSameOriginBlankIframe(iframe: HTMLIFrameElement) {
     try {
         const iframeDoc = iframe.contentDocument;
-        if (iframeDoc) {
+        if (iframeDoc && isSameOriginInlineIframe(iframe, iframeDoc)) {
             attachListeners(iframeDoc);
+        } else if (!iframeDoc) {
+            iframe.addEventListener('load', () => {
+                try {
+                    const loadedDoc = iframe.contentDocument;
+                    if (loadedDoc && isSameOriginInlineIframe(iframe, loadedDoc)) {
+                        attachListeners(loadedDoc);
+                    }
+                } catch {
+                    // Cross-origin iframe; handled directly by all_frames content script
+                }
+            }, { once: true });
         }
-    } catch (e) {
-        // Cross-origin
+    } catch {
+        // Cross-origin iframe; handled directly by all_frames content script
     }
-});
+}
+
+function setupIframeObserver() {
+    if (!document.body) return;
+
+    const observer = new MutationObserver((mutations) => {
+        mutations.forEach((mutation) => {
+            mutation.addedNodes.forEach((node) => {
+                if (node instanceof HTMLIFrameElement) {
+                    attachToSameOriginBlankIframe(node);
+                } else if (node.nodeType === 1) {
+                    (node as Element).querySelectorAll('iframe').forEach(attachToSameOriginBlankIframe);
+                }
+            });
+        });
+    });
+
+    observer.observe(document.body, { childList: true, subtree: true });
+    document.querySelectorAll('iframe').forEach(attachToSameOriginBlankIframe);
+}
+
+// Attach to main document immediately (works at document_start before page listeners register)
+attachListeners(document);
+
+// Observe only about:blank / srcdoc same-origin iframes once DOM is ready;
+// regular http(s) frames receive this content script directly via manifest all_frames: true.
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupIframeObserver, { once: true });
+} else {
+    setupIframeObserver();
+}

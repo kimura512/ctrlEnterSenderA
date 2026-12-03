@@ -4,10 +4,10 @@ const STORAGE_KEY = 'ctrl_enter_sender_config';
 
 // Domains that are disabled by default
 // Note: google.com is added but only exact match (not subdomains) to allow gemini.google.com and other Google services
-const DEFAULT_DISABLED_DOMAINS = ['x.com', 'twitter.com', 'google.com', 'docs.google.com'];
+export const DEFAULT_DISABLED_DOMAINS = ['x.com', 'twitter.com', 'google.com', 'docs.google.com'];
 
 // Domains that are enabled by default in whitelist mode
-const DEFAULT_WHITELIST_DOMAINS = [
+export const DEFAULT_WHITELIST_DOMAINS = [
     'chatgpt.com',
     'claude.ai',
     'gemini.google.com',
@@ -342,7 +342,12 @@ export async function migrateStorage(): Promise<void> {
         
         // Save cleaned configs if there were changes
         if (hasChanges) {
-            await chrome.storage.sync.set({ [STORAGE_KEY]: { domains: cleanedDomains } });
+            await chrome.storage.sync.set({
+                [STORAGE_KEY]: {
+                    ...(schema.activationMode && { activationMode: schema.activationMode }),
+                    domains: cleanedDomains
+                }
+            });
         }
         
         // Mark migration as completed for this version

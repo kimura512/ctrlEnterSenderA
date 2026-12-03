@@ -1,4 +1,9 @@
 import { SiteAdapter } from '../types';
+import {
+    clickElementWithPointerEvents,
+    dispatchShiftEnter,
+    isButtonClickable,
+} from '../domUtils';
 
 /**
  * Microsoft Teams adapter
@@ -35,29 +40,31 @@ export const teamsAdapter: SiteAdapter = {
 
     insertNewline(target: HTMLElement): void {
         // Teams accepts Shift+Enter for newline
-        const events = ['keydown', 'keypress', 'keyup'] as const;
-        for (const eventType of events) {
-            target.dispatchEvent(new KeyboardEvent(eventType, {
-                key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-                shiftKey: true,
-                bubbles: true, cancelable: true, view: window,
-            }));
-        }
+        dispatchShiftEnter(target);
     },
 
     triggerSend(target: HTMLElement): void {
-        // Strategy 1: Find send button
-        let container = target.parentElement;
-        for (let i = 0; i < 10 && container; i++) {
-            const sendButton =
-                container.querySelector('button[aria-label="Send"]') ||
-                container.querySelector('button[aria-label="送信"]') ||
-                container.querySelector('button[data-tid="newMessageCommands-send"]') ||
-                container.querySelector('button[aria-label*="Send"]') ||
-                container.querySelector('button[aria-label*="送信"]');
-            if (sendButton instanceof HTMLElement) {
-                sendButton.click();
-                return;
+        const selectors = [
+            'button[data-tid="sendMessageCommands-send"]',
+            'button[data-tid="newMessageCommands-send"]',
+            'button[aria-label="Send"]',
+            'button[aria-label="送信"]',
+            'button[aria-label*="Send"]',
+            'button[aria-label*="送信"]',
+        ];
+        const view = target.ownerDocument?.defaultView || window;
+
+        // Strategy 1: Find active send button (walk up to 15 levels for Teams v2 layout)
+        let container: Element | null = target.parentElement;
+        for (let i = 0; i < 15 && container; i++) {
+            for (const selector of selectors) {
+                const candidates = container.querySelectorAll(selector);
+                for (const candidate of candidates) {
+                    if (isButtonClickable(candidate)) {
+                        clickElementWithPointerEvents(candidate, view);
+                        return;
+                    }
+                }
             }
             container = container.parentElement;
         }
@@ -67,7 +74,7 @@ export const teamsAdapter: SiteAdapter = {
         for (const eventType of events) {
             target.dispatchEvent(new KeyboardEvent(eventType, {
                 key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-                bubbles: true, cancelable: true, view: window,
+                bubbles: true, cancelable: true, view,
             }));
         }
     },
