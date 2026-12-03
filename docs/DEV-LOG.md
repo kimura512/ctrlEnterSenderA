@@ -38,3 +38,4 @@
 | 2026-04-03 17:45 | ユニットテスト追加: nativeSendKey 'none' の挙動を保証する 4 テストを追加。内容は `docs/v1.3.4/v1.3.4_SUMMARY.md` に集約し docs をクリーンに保持。 |
 | 2026-06-09 | LICENSE 追加: MIT ライセンス本文ファイル・package.json license フィールド・README リンクを整備。 |
 | 2026-12-04 01:00 | docs整理: 一時ドキュメント (`2026-1203-*.md`) を削除し、内容を `docs/v1.3.5/v1.3.5_SUMMARY.md` に集約。 |
+| 2026-12-04 02:09 | README更新: `docs/README_ja.md` / `docs/README_en.md` / `docs/README_zh_CN.md` を v1.3.5 最新仕様・変更履歴・開発コマンドに合わせて更新。 |

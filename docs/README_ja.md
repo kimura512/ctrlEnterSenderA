@@ -8,13 +8,13 @@
 - **Enterで改行**: `Enter`キーのデフォルトの送信動作を防ぎ、代わりに改行を挿入します。
 - **幅広い互換性**: 以下のような人気プラットフォームで、すぐに動作します：
   - ChatGPT / Claude / Gemini (Web版 `gemini.google.com`) / Perplexity / Grok
-  - Slack / Discord / Microsoft Teams / Google Chat・Meet
+  - Slack / Discord / Microsoft Teams / Telegram Web / Google Chat・Meet
   - Facebook Messenger / DeepSeek / z.ai
   - その他多数！
-- **スマート検出**: 複数行テキスト入力欄やcontent-editableエリアを自動検出します。
+- **スマート検出**: 複数行テキスト入力欄やcontent-editableエリア、Open Shadow DOM・iframe内のエディタを自動検出します。
 - **カスタマイズ可能**:
   - ドメインごとに有効/無効を切り替え可能
-  - 一部のサイト（X/Twitter、Google検索など）はデフォルトで無効
+  - **動作モード切替**: ブラックリストモード（デフォルトON：一部サイトのみ除外）とホワイトリストモード（デフォルトOFF：対象サイトのみ有効）を選択可能
 
 ## インストール
 
@@ -44,13 +44,16 @@
 
 ツールバーの拡張機能アイコンをクリックすると、現在のサイトの設定にアクセスできます：
 
+- **動作モード切替**: ブラックリストモード（デフォルトON）／ホワイトリストモード（デフォルトOFF）の切り替え
 - **有効/無効**: 現在のドメインで拡張機能を有効/無効に切り替え
+- **ヘルプ (`?`)**: オンボーディングガイドを再表示
 
 ### オプションページ
 
 拡張機能アイコンを右クリックして「オプション」を選択すると、すべてのドメインの設定を表示・管理できます。
 
-- **初期設定済みドメイン**: デフォルトで無効になっているドメイン（X/Twitter、Google検索など）
+- **動作モード切替**: ブラックリストモード／ホワイトリストモードの選択
+- **初期設定済みドメイン**: ブラックリストモード時のデフォルト無効ドメイン（X/Twitter、Google検索、Googleドキュメント等）、またはホワイトリストモード時のデフォルト有効ドメイン
 - **ユーザー設定ドメイン**: ユーザーが設定したドメイン
 - **初期化ボタン**: すべての設定をインストール時の状態に戻す
 
@@ -67,18 +70,33 @@
 - [TypeScript](https://www.typescriptlang.org/)
 - [Vite](https://vitejs.dev/)
 - [CRXJS Vite Plugin](https://crxjs.dev/vite-plugin)
+- [Jest](https://jestjs.io/) / [Playwright](https://playwright.dev/)
 
 ### コマンド
 
 - `pnpm run dev`: 開発サーバーを起動（HMR対応）
-- `pnpm run build`: 本番用に拡張機能をビルド
+- `pnpm run build`: 本番用に拡張機能をビルド（`tsc && vite build`）
+- `pnpm test`: Jest ユニットテストを実行
+- `pnpm run lint`: ESLint チェックを実行
+- `pnpm run test:e2e:mock`: ログイン不要の Playwright ローカルモック E2E を実行
+- `pnpm run test:e2e:live`: 実サイト巡回 E2E を実行（詳細は [E2E ガイド](../e2e/README.md) を参照）
 
 ## 多言語対応
 
 この拡張機能は30以上の言語に対応しています。ブラウザの言語設定に応じて自動的に適切な言語が選択されます。
 
-
 ## 更新履歴
+
+### v1.3.5 (2026-12-04)
+
+- **ChatGPT 新規チャット修正**: `document_start` 同期 IIFE 化と `window` capture により、ChatGPT ネイティブのバックグラウンド送信ショートカットより先に捕捉・通常遷移するよう修正。
+- **Web 版 Gemini / Telegram Web アダプター追加**: `gemini.google.com` および `web.telegram.org` 専用アダプターを追加。
+- **各サイト・コア修正**: Perplexity（`#ask-input` 廃止対応）、Microsoft Teams v2（`sendMessageCommands-send` 対応）、Open Shadow DOM・`all_frames` iframe 対応、`defaultAdapter` 子要素検出強化、`migrateStorage` 修正。
+- **テスト・E2E 強化**: Jest 47 テスト拡充、ESLint 設定追加、Playwright 2 層 E2E（日本語 IME 確定テスト含む）を構築。
+
+### v1.3.4 (2026-04-03)
+
+- **Perplexity.ai 対応**: `perplexityAdapter` と `nativeSendKey: 'none'` を導入し、サイト側の送信ショートカットと競合せずに `Enter` 改行を有効化。
 
 ### v1.3.3 (2026-02-18)
 
